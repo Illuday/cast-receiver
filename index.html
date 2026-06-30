@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cast Receiver — Dashboard temps réel</title>
+  <!-- SDK CAF Receiver : c'est ce qui transforme cette page en app Chromecast -->
+  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <link rel="stylesheet" href="receiver.css" />
+</head>
+<body>
+  <div id="app" data-theme="blue">
+    <header id="topbar">
+      <h1 id="title">En attente de données…</h1>
+      <div id="clock">--:--:--</div>
+    </header>
+
+    <!-- Zone de métriques poussées en direct par le sender -->
+    <section id="metrics" class="metrics"></section>
+
+    <!-- Zone HTML libre injectée par le sender -->
+    <section id="freehtml" class="freehtml"></section>
+
+    <!-- Toast de notification -->
+    <div id="toast" class="toast"></div>
+
+    <footer id="statusbar">
+      <span id="conn-state">● Connecté</span>
+      <span id="last-msg"></span>
+    </footer>
+  </div>
+
+  <script src="receiver.js"></script>
+</body>
+</html>
