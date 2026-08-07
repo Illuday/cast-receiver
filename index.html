@@ -146,6 +146,13 @@
         // tear the session down after a few minutes of a still image — exactly
         // the case we need to survive.
         disableIdleTimeout: true,
+        // Second lock, and the one that actually bit: the SDK heartbeats the
+        // sender and drops it when it stays silent for `maxInactivity` seconds.
+        // A receiver left with no sender shuts down, so the default (10 s, with
+        // a 5 min grace) pulled the scene off the projector mid-session. The
+        // sender also pings every 60 s — either alone would do, both cost
+        // nothing.
+        maxInactivity: 3600,
         customNamespaces: { [NAMESPACE]: cast.framework.system.MessageType.JSON },
       });
     </script>
