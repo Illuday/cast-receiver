@@ -1,40 +1,153 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cast Receiver — Dashboard temps réel</title>
-  <!-- SDK CAF Receiver : c'est ce qui transforme cette page en app Chromecast -->
-  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
-  <link rel="stylesheet" href="receiver.css" />
-</head>
-<body>
-  <div id="app" data-theme="blue">
-    <header id="topbar">
-      <h1 id="title">En attente de données…</h1>
-      <div id="clock">--:--:--</div>
-    </header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Minimal Roleplay — Cast</title>
 
-    <!-- Canvas animé : graphe live des métriques -->
-    <section class="chart-wrap">
-      <canvas id="chart"></canvas>
-    </section>
+    <!--
+      Custom Receiver for the "Minimal Roleplay" cast app (id 16D12B04).
+      Deployed at https://illuday.github.io/cast-receiver/ — the url is owned by
+      the Cast Developer Console entry, not by this file.
 
-    <!-- Zone de métriques poussées en direct par le sender -->
-    <section id="metrics" class="metrics"></section>
+      Plain CSS on purpose: GitHub Pages serves this as-is, there is no build
+      step and no Tailwind here. It must stay a single self-contained file.
+    -->
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
 
-    <!-- Zone HTML libre injectée par le sender -->
-    <section id="freehtml" class="freehtml"></section>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+        font-family: system-ui, sans-serif;
+      }
 
-    <!-- Toast de notification -->
-    <div id="toast" class="toast"></div>
+      /* Blurred fill behind the artwork: keeps the projector from showing hard
+         black bars on portrait images without ever cropping the art itself. */
+      .backdrop,
+      .art {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        transition: opacity 900ms ease-in-out;
+      }
 
-    <footer id="statusbar">
-      <span id="conn-state">● Connecté</span>
-      <span id="last-msg"></span>
-    </footer>
-  </div>
+      .backdrop {
+        background-size: cover;
+        background-position: center;
+        filter: blur(48px) brightness(0.45);
+        transform: scale(1.15);
+      }
 
-  <script src="receiver.js"></script>
-</body>
+      .art {
+        background-size: contain;
+        background-position: center;
+        background-repeat: no-repeat;
+      }
+
+      .visible {
+        opacity: 1;
+      }
+
+      .idle {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(255, 255, 255, 0.25);
+        font-size: 2vw;
+        letter-spacing: 0.35em;
+        text-transform: uppercase;
+        transition: opacity 600ms ease-in-out;
+      }
+
+      .idle.hidden {
+        opacity: 0;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="idle" id="idle">Minimal Roleplay</div>
+
+    <!-- Two layer pairs, swapped on each scene so the change crossfades. -->
+    <div class="backdrop" id="backdrop-a"></div>
+    <div class="art" id="art-a"></div>
+    <div class="backdrop" id="backdrop-b"></div>
+    <div class="art" id="art-b"></div>
+
+    <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+    <script>
+      const NAMESPACE = 'urn:x-cast:com.minimalroleplay.cast';
+
+      const idle = document.getElementById('idle');
+      const layers = [
+        { backdrop: document.getElementById('backdrop-a'), art: document.getElementById('art-a') },
+        { backdrop: document.getElementById('backdrop-b'), art: document.getElementById('art-b') },
+      ];
+      let front = 0;
+
+      const setVisible = (layer, visible) => {
+        layer.backdrop.classList.toggle('visible', visible);
+        layer.art.classList.toggle('visible', visible);
+      };
+
+      /**
+       * Decodes the image BEFORE swapping layers. Without this the incoming
+       * layer fades in while still empty and the scene arrives as a flash of
+       * black — very visible on a projector.
+       */
+      const showScene = (imageUrl) => {
+        const preload = new Image();
+        preload.crossOrigin = 'anonymous';
+
+        preload.onload = () => {
+          const next = layers[1 - front];
+          const value = `url("${imageUrl}")`;
+
+          next.backdrop.style.backgroundImage = value;
+          next.art.style.backgroundImage = value;
+
+          idle.classList.add('hidden');
+          setVisible(next, true);
+          setVisible(layers[front], false);
+          front = 1 - front;
+        };
+
+        // A url the key cannot reach must not leave the previous scene in an
+        // undefined state — fall back to the idle card.
+        preload.onerror = () => clearScene();
+        preload.src = imageUrl;
+      };
+
+      const clearScene = () => {
+        layers.forEach((layer) => setVisible(layer, false));
+        idle.classList.remove('hidden');
+      };
+
+      const context = cast.framework.CastReceiverContext.getInstance();
+
+      context.addCustomMessageListener(NAMESPACE, (event) => {
+        const message = event.data || {};
+        if (message.type === 'scene' && message.imageUrl) showScene(message.imageUrl);
+        else if (message.type === 'clear') clearScene();
+      });
+
+      context.start({
+        // This receiver never plays media, so the default idle timeout would
+        // tear the session down after a few minutes of a still image — exactly
+        // the case we need to survive.
+        disableIdleTimeout: true,
+        customNamespaces: { [NAMESPACE]: cast.framework.system.MessageType.JSON },
+      });
+    </script>
+  </body>
 </html>
